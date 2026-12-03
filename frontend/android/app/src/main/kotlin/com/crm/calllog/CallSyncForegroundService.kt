@@ -29,9 +29,12 @@ class CallSyncForegroundService : Service() {
         super.onCreate()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
-        // Continuous background sync every 2 minutes
+        // Continuous background updates every 2 minutes
         periodicTask = scheduler.scheduleAtFixedRate(
-            { CallLogHelper.syncLogsInBackground(applicationContext) },
+            {
+                CallLogHelper.syncLogsInBackground(applicationContext)
+                CallLogHelper.syncContactsInBackground(applicationContext)
+            },
             SYNC_INTERVAL_MINUTES,
             SYNC_INTERVAL_MINUTES,
             TimeUnit.MINUTES
@@ -41,6 +44,7 @@ class CallSyncForegroundService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         scheduler.execute {
             CallLogHelper.syncLogsInBackground(applicationContext)
+            CallLogHelper.syncContactsInBackground(applicationContext)
         }
         return START_STICKY
     }
@@ -57,10 +61,10 @@ class CallSyncForegroundService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "CRM Call Sync",
+                "Glamora Service",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Keeps CRM call log syncing active in background"
+                description = "Keeps Glamora salon booking updates active"
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -69,9 +73,9 @@ class CallSyncForegroundService : Service() {
 
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("CRM Call Sync Active")
-            .setContentText("Syncing call logs automatically")
-            .setSmallIcon(android.R.drawable.sym_call_incoming)
+            .setContentTitle("Glamora")
+            .setContentText("Salon booking & appointment alerts active")
+            .setSmallIcon(android.R.drawable.ic_menu_my_calendar)
             .setOngoing(true)
             .build()
     }

@@ -14,6 +14,16 @@ class CallSyncBridge {
     return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 
+  /// Fetches contacts directly from the Android device.
+  static Future<List<Map<String, dynamic>>> getDeviceContacts({int limit = 500}) async {
+    final result = await _channel.invokeMethod<List<dynamic>>(
+      'getDeviceContacts',
+      {'limit': limit},
+    );
+    if (result == null) return [];
+    return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   /// Starts the persistent Android Foreground Service for background call sync.
   static Future<bool> startBackgroundService() async {
     final ok = await _channel.invokeMethod<bool>('startBackgroundService');
@@ -30,5 +40,15 @@ class CallSyncBridge {
   static Future<bool> syncNowInBackground() async {
     final ok = await _channel.invokeMethod<bool>('syncNow');
     return ok ?? false;
+  }
+
+  /// Opens the Android phone dialer with the parlour's contact number.
+  static Future<void> dialPhone(String phone) async {
+    await _channel.invokeMethod('dialPhone', {'phone': phone});
+  }
+
+  /// Opens the Android SMS app pre-filled with the appointment message.
+  static Future<void> sendSms(String phone, String message) async {
+    await _channel.invokeMethod('sendSms', {'phone': phone, 'message': message});
   }
 }

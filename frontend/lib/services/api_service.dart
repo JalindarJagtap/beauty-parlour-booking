@@ -21,11 +21,17 @@ class ApiService {
     return prefs.getString('auth_token');
   }
 
+  static Future<String> getUserRole() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('user_role') ?? 'user';
+  }
+
   static Future<void> saveSession(String token, Map<String, dynamic> user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('auth_token', token);
     await prefs.setString('user_name', user['name'] ?? 'User');
     await prefs.setString('user_mobile', user['mobile'] ?? '');
+    await prefs.setString('user_role', user['role'] ?? 'user');
   }
 
   static Future<void> clearSession() async {
@@ -33,6 +39,7 @@ class ApiService {
     await prefs.remove('auth_token');
     await prefs.remove('user_name');
     await prefs.remove('user_mobile');
+    await prefs.remove('user_role');
   }
 
   static Future<Map<String, dynamic>> register({
@@ -92,9 +99,27 @@ class ApiService {
     throw Exception(data['error'] ?? 'Sync failed');
   }
 
+  static Future<List<Map<String, dynamic>>> fetchUsers() async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.get(
+      Uri.parse('$baseUrl/api/users'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return List<Map<String, dynamic>>.from(data['users'] ?? []);
+    }
+    throw Exception(data['error'] ?? 'Failed to fetch users');
+  }
+
   static Future<List<Map<String, dynamic>>> fetchCallLogs({
     String type = 'ALL',
     String search = '',
+    int? userId,
+    String? date,
   }) async {
     final baseUrl = await getBaseUrl();
     final token = await getToken();
@@ -103,7 +128,9 @@ class ApiService {
     final uri = Uri.parse('$baseUrl/api/call-logs').replace(queryParameters: {
       if (type != 'ALL') 'type': type,
       if (search.isNotEmpty) 'search': search,
-      'limit': '200',
+      if (userId != null) 'user_id': userId.toString(),
+      if (date != null && date.isNotEmpty) 'date': date,
+      'limit': '250',
     });
 
     final res = await http.get(
@@ -115,5 +142,50 @@ class ApiService {
       return List<Map<String, dynamic>>.from(data['logs'] ?? []);
     }
     throw Exception(data['error'] ?? 'Failed to fetch call logs');
+  }
+
+  static Future<Map<String, dynamic>> syncContacts(List<Map<String, dynamic>> contacts) async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/contacts/sync'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({'contacts': contacts}),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data;
+    }
+    throw Exception(data['error'] ?? 'Contact sync failed');
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchContacts({
+    String search = '',
+    int? userId,
+  }) async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final uri = Uri.parse('$baseUrl/api/contacts').replace(queryParameters: {
+      if (search.isNotEmpty) 'search': search,
+      if (userId != null) 'user_id': userId.toString(),
+      'limit': '300',
+    });
+
+    final res = await http.get(
+      uri,
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return List<Map<String, dynamic>>.from(data['contacts'] ?? []);
+    }
+    throw Exception(data['error'] ?? 'Failed to fetch contacts');
   }
 }

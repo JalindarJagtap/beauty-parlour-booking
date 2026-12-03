@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
-import 'call_log_screen.dart';
+import '../theme/app_theme.dart';
+import 'main_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -18,7 +19,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isRegister = false;
   bool _loading = false;
   bool _obscurePassword = true;
-  // bool _showServerConfig = false;
   String? _error;
 
   @override
@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (_isRegister) {
         await ApiService.register(
-          name: _nameCtrl.text.trim().isEmpty ? 'CRM User' : _nameCtrl.text.trim(),
+          name: _nameCtrl.text.trim().isEmpty ? 'Glamora User' : _nameCtrl.text.trim(),
           mobile: _mobileCtrl.text.trim(),
           password: _passwordCtrl.text,
         );
@@ -57,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const CallLogScreen()),
+        MaterialPageRoute(builder: (_) => const MainShellScreen()),
       );
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -78,122 +78,163 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.phone_in_talk_rounded, size: 64, color: Color(0xFF1E40AF)),
-                const SizedBox(height: 12),
-                Text(
-                  _isRegister ? 'Create CRM Account' : 'CRM Call Log Login',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppTheme.softHeaderGradient),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 82,
+                      height: 82,
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.roseGradient,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.primaryRose.withValues(alpha: 0.25),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Mobile number & password (100% Free)',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[600]),
-                ),
-                const SizedBox(height: 28),
-                if (_isRegister) ...[
+                      child: const Icon(Icons.spa_rounded, size: 40, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    _isRegister ? 'Join Glamora' : 'Welcome to Glamora',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.deepPlum,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _isRegister
+                        ? 'Create your account to book top beauty parlours'
+                        : 'Sign in with your mobile number & password',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 14, color: AppTheme.textMuted),
+                  ),
+                  const SizedBox(height: 28),
+                  if (_isRegister) ...[
+                    TextField(
+                      controller: _nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Full Name',
+                        prefixIcon: Icon(Icons.person_outline, color: AppTheme.primaryRose),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   TextField(
-                    controller: _nameCtrl,
+                    controller: _mobileCtrl,
+                    keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
-                      labelText: 'Full Name',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                      labelText: 'Mobile Number',
+                      hintText: '10-digit mobile number',
+                      prefixIcon: Icon(Icons.phone_android, color: AppTheme.primaryRose),
                     ),
                   ),
                   const SizedBox(height: 14),
-                ],
-                TextField(
-                  controller: _mobileCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Mobile Number',
-                    hintText: '10-digit mobile number',
-                    prefixIcon: Icon(Icons.phone_android),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _passwordCtrl,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    hintText: 'Minimum 6 characters',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                  TextField(
+                    controller: _passwordCtrl,
+                    obscureText: _obscurePassword,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      hintText: 'Minimum 6 characters',
+                      prefixIcon: const Icon(Icons.lock_outline, color: AppTheme.primaryRose),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                          color: AppTheme.textMuted,
+                        ),
+                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
                       ),
-                      onPressed: () {
-                        setState(() => _obscurePassword = !_obscurePassword);
-                      },
                     ),
-                    border: const OutlineInputBorder(),
                   ),
-                ),
-                const SizedBox(height: 16),
-                // TextButton.icon(
-                //   onPressed: () => setState(() => _showServerConfig = !_showServerConfig),
-                //   icon: const Icon(Icons.cloud_outlined, size: 18),
-                //   label: Text(_showServerConfig ? 'Hide Vercel API URL' : 'Configure Vercel API URL'),
-                // ),
-                // if (_showServerConfig) ...[
-                //   TextField(
-                //     controller: _urlCtrl,
-                //     keyboardType: TextInputType.url,
-                //     decoration: const InputDecoration(
-                //       labelText: 'Backend API URL (Vercel)',
-                //       hintText: 'https://your-crm-backend.vercel.app',
-                //       border: OutlineInputBorder(),
-                //     ),
-                //   ),
-                //   const SizedBox(height: 12),
-                // ],
-                if (_error != null) ...[
+                  const SizedBox(height: 18),
+                  if (_error != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.red.shade200),
+                      ),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: Colors.red.shade800, fontSize: 13),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   Container(
-                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(8),
+                      gradient: AppTheme.roseGradient,
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.primaryRose.withValues(alpha: 0.3),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
-                    child: Text(_error!, style: TextStyle(color: Colors.red.shade800)),
+                    child: ElevatedButton(
+                      onPressed: _loading ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: _loading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              _isRegister ? 'Create Account' : 'Sign In',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _isRegister = !_isRegister;
+                      _error = null;
+                    }),
+                    child: Text(
+                      _isRegister
+                          ? 'Already have an account? Sign In'
+                          : 'New here? Create a free account',
+                      style: const TextStyle(
+                        color: AppTheme.primaryRose,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 ],
-                FilledButton(
-                  onPressed: _loading ? null : _submit,
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                  child: _loading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : Text(_isRegister ? 'Register & Continue' : 'Login'),
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _isRegister = !_isRegister;
-                    _error = null;
-                  }),
-                  child: Text(
-                    _isRegister
-                        ? 'Already have an account? Login'
-                        : 'New user? Create account',
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
