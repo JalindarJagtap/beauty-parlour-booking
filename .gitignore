@@ -1,0 +1,21 @@
+# Backend (Node.js / Vercel)
+backend/node_modules/
+backend/.env
+backend/.vercel/
+.vercel/
+
+# Flutter / Android
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.packages
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/app/build/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
