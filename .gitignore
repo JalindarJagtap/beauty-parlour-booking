@@ -13,6 +13,8 @@ frontend/.packages
 frontend/android/.gradle/
 frontend/android/local.properties
 frontend/android/app/build/
+frontend/android/key.properties
+frontend/android/app/*.jks
 
 # IDE / OS
 .idea/
