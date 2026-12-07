@@ -36,7 +36,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 ),
               ),
             ),
-            Padding(
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: ['Upcoming', 'Completed', 'Cancelled'].map((tab) {
@@ -46,6 +47,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                     child: ChoiceChip(
                       label: Text(tab),
                       selected: selected,
+                      showCheckmark: false,
                       selectedColor: AppTheme.primaryRose,
                       backgroundColor: Colors.white,
                       labelStyle: TextStyle(
@@ -68,7 +70,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                       ),
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
                       itemCount: items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 12),
                       itemBuilder: (context, index) {
@@ -83,7 +85,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
                                       child: Text(
@@ -96,7 +99,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                       ),
                                     ),
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: AppTheme.cardPink,
                                         borderRadius: BorderRadius.circular(12),
@@ -115,12 +119,14 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                 const SizedBox(height: 6),
                                 Text(
                                   b.servicesSummary,
-                                  style: const TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                                  style: const TextStyle(
+                                      color: AppTheme.textMuted, fontSize: 13),
                                 ),
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [
-                                    const Icon(Icons.calendar_today, size: 14, color: AppTheme.primaryRose),
+                                    const Icon(Icons.calendar_today,
+                                        size: 14, color: AppTheme.primaryRose),
                                     const SizedBox(width: 6),
                                     Text(
                                       '${b.dateLabel} • ${b.timeSlot}',
@@ -146,23 +152,33 @@ class _BookingsScreenState extends State<BookingsScreen> {
                                     children: [
                                       Expanded(
                                         child: OutlinedButton.icon(
-                                          onPressed: () => CallSyncBridge.dialPhone(b.parlourPhone),
-                                          icon: const Icon(Icons.call, size: 17),
+                                          onPressed: () =>
+                                              CallSyncBridge.dialPhone(
+                                                  b.parlourPhone),
+                                          icon:
+                                              const Icon(Icons.call, size: 17),
                                           label: const Text('Call Parlour'),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor: AppTheme.primaryRose,
-                                            side: const BorderSide(color: AppTheme.primaryRose),
+                                            foregroundColor:
+                                                AppTheme.primaryRose,
+                                            side: const BorderSide(
+                                                color: AppTheme.primaryRose),
                                           ),
                                         ),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: FilledButton.icon(
-                                          onPressed: () => CallSyncBridge.sendSms(b.parlourPhone, msg),
-                                          icon: const Icon(Icons.message_rounded, size: 17),
+                                          onPressed: () =>
+                                              CallSyncBridge.sendSms(
+                                                  b.parlourPhone, msg),
+                                          icon: const Icon(
+                                              Icons.message_rounded,
+                                              size: 17),
                                           label: const Text('Message'),
                                           style: FilledButton.styleFrom(
-                                            backgroundColor: AppTheme.primaryRose,
+                                            backgroundColor:
+                                                AppTheme.primaryRose,
                                           ),
                                         ),
                                       ),
