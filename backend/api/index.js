@@ -76,6 +76,61 @@ async function ensureTables() {
     CREATE INDEX IF NOT EXISTS idx_contacts_user_name
     ON contacts (user_id, contact_name);
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS parlours (
+      id SERIAL PRIMARY KEY,
+      name VARCHAR(150) NOT NULL,
+      tagline VARCHAR(200) DEFAULT '',
+      address VARCHAR(250) NOT NULL,
+      city VARCHAR(80) DEFAULT 'Pune',
+      phone VARCHAR(25) NOT NULL,
+      category VARCHAR(60) NOT NULL,
+      rating NUMERIC(2,1) DEFAULT 4.8,
+      review_count INTEGER DEFAULT 100,
+      latitude DOUBLE PRECISION NOT NULL,
+      longitude DOUBLE PRECISION NOT NULL,
+      banner_color_1 VARCHAR(12) DEFAULT '#E91E63',
+      banner_color_2 VARCHAR(12) DEFAULT '#F48FB1',
+      is_open BOOLEAN DEFAULT true,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS parlour_services (
+      id SERIAL PRIMARY KEY,
+      parlour_id INTEGER NOT NULL REFERENCES parlours(id) ON DELETE CASCADE,
+      name VARCHAR(150) NOT NULL,
+      price INTEGER NOT NULL,
+      duration VARCHAR(50) NOT NULL
+    );
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bookings (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      parlour_id INTEGER NOT NULL REFERENCES parlours(id) ON DELETE CASCADE,
+      services_summary TEXT NOT NULL,
+      date_label VARCHAR(40) NOT NULL,
+      time_slot VARCHAR(30) NOT NULL,
+      total_amount INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(20) NOT NULL DEFAULT 'Upcoming',
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+
+  // Remove previously seeded dummy Pune parlours if present (no hardcoded shops)
+  await pool.query(`
+    DELETE FROM parlours WHERE name IN (
+      'Glow & Grace Beauty Lounge',
+      'Blush & Bloom Salon',
+      'Velvet Rose Beauty Studio',
+      'Apsara Bridal & Nails',
+      'Lavanya Skin & Mehendi',
+      'Noor Glam Makeup Studio',
+      'Lotus Herbal Beauty Care',
+      'Saffron Glow Skin Clinic'
+    );
+  `);
 
   // Ensure hardcoded Admin account exists
   const adminHash = await bcrypt.hash(ADMIN_PASS, 10);
@@ -398,6 +453,194 @@ app.get('/api/contacts', authMiddleware, async (req, res) => {
 
     const result = await pool.query(query, params);
     res.json({ contacts: result.rows, count: result.rows.length });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Fetch Dynamic Beauty Parlours (filtered within radius km from user's location)
+app.get('/api/parlours', async (req, res) => {
+  try {
+    await ensureTables();
+    const lat = req.query.lat !== undefined ? Number(req.query.lat) : null;
+    const lng = req.query.lng !== undefined ? Number(req.query.lng) : null;
+    const radius = req.query.radius ? Number(req.query.radius) : 20;
+    const showAll = req.query.all === 'true';
+    const category = req.query.category ? String(req.query.category).trim() : null;
+    const search = req.query.search ? String(req.query.search).trim().toLowerCase() : null;
+
+    const parlourRes = await pool.query('SELECT * FROM parlours ORDER BY id ASC');
+    const servicesRes = await pool.query('SELECT * FROM parlour_services ORDER BY id ASC');
+    const bookingsRes = await pool.query(
+      "SELECT parlour_id, time_slot, date_label FROM bookings WHERE status = 'Upcoming'"
+    );
+
+    const servicesMap = {};
+    for (const s of servicesRes.rows) {
+      if (!servicesMap[s.parlour_id]) servicesMap[s.parlour_id] = [];
+      servicesMap[s.parlour_id].push(s);
+    }
+
+    const bookingsMap = {};
+    for (const b of bookingsRes.rows) {
+      if (!bookingsMap[b.parlour_id]) bookingsMap[b.parlour_id] = [];
+      bookingsMap[b.parlour_id].push(b);
+    }
+
+    const hasCoords = lat !== null && lng !== null && !Number.isNaN(lat) && !Number.isNaN(lng);
+
+    let list = parlourRes.rows.map((p) => {
+      const dist = hasCoords ? haversineKm(lat, lng, p.latitude, p.longitude) : null;
+      const pBookings = bookingsMap[p.id] || [];
+      const todayBookedSlots = pBookings
+        .filter((b) => b.date_label === 'Today')
+        .map((b) => b.time_slot);
+
+      return {
+        ...p,
+        rating: Number(p.rating),
+        distance_km: dist !== null ? Number(dist.toFixed(1)) : null,
+        active_bookings_today: pBookings.length,
+        booked_slots: todayBookedSlots,
+        services: servicesMap[p.id] || [],
+      };
+    });
+
+    if (category && category !== 'All') {
+      list = list.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+    }
+    if (search) {
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(search) ||
+          p.tagline.toLowerCase().includes(search) ||
+          p.address.toLowerCase().includes(search) ||
+          p.category.toLowerCase().includes(search)
+      );
+    }
+
+    if (hasCoords) {
+      list.sort((a, b) => (a.distance_km ?? 9999) - (b.distance_km ?? 9999));
+      if (!showAll) {
+        list = list.filter((p) => p.distance_km <= radius);
+      }
+    }
+
+    res.json({
+      parlours: list,
+      total: list.length,
+      radius_km: radius,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Register a New Parlour (Authenticated user / parlour owner / admin)
+app.post('/api/parlours', authMiddleware, async (req, res) => {
+  try {
+    await ensureTables();
+    const {
+      name,
+      tagline = '',
+      address,
+      city = '',
+      phone,
+      category = 'Bridal',
+      latitude,
+      longitude,
+      services = [],
+    } = req.body;
+
+    if (!name || !address || !phone || latitude === undefined || longitude === undefined) {
+      return res.status(400).json({ error: 'name, address, phone, latitude, longitude required' });
+    }
+
+    const inserted = await pool.query(
+      `INSERT INTO parlours (name, tagline, address, city, phone, category, latitude, longitude)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [name, tagline, address, city, phone, category, Number(latitude), Number(longitude)]
+    );
+    const parlour = inserted.rows[0];
+    for (const s of services) {
+      await pool.query(
+        'INSERT INTO parlour_services (parlour_id, name, price, duration) VALUES ($1,$2,$3,$4)',
+        [parlour.id, s.name, Number(s.price || 0), s.duration || '45 min']
+      );
+    }
+    res.status(201).json({ parlour });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Create Appointment Booking
+app.post('/api/bookings', authMiddleware, async (req, res) => {
+  try {
+    await ensureTables();
+    const { parlour_id, services_summary, date_label, time_slot, total_amount } = req.body;
+    if (!parlour_id || !services_summary || !date_label || !time_slot) {
+      return res.status(400).json({ error: 'Missing booking details' });
+    }
+
+    const inserted = await pool.query(
+      `INSERT INTO bookings (user_id, parlour_id, services_summary, date_label, time_slot, total_amount, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'Upcoming')
+       RETURNING *`,
+      [req.user.id, Number(parlour_id), services_summary, date_label, time_slot, Number(total_amount || 0)]
+    );
+    res.status(201).json({ booking: inserted.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Fetch User Bookings
+app.get('/api/bookings', authMiddleware, async (req, res) => {
+  try {
+    await ensureTables();
+    const result = await pool.query(
+      `SELECT b.*, p.name AS parlour_name, p.phone AS parlour_phone
+       FROM bookings b
+       JOIN parlours p ON p.id = b.parlour_id
+       WHERE b.user_id = $1
+       ORDER BY b.created_at DESC`,
+      [req.user.id]
+    );
+    res.json({ bookings: result.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Cancel Booking
+app.patch('/api/bookings/:id/cancel', authMiddleware, async (req, res) => {
+  try {
+    await ensureTables();
+    const result = await pool.query(
+      `UPDATE bookings SET status = 'Cancelled'
+       WHERE id = $1 AND user_id = $2
+       RETURNING *`,
+      [Number(req.params.id), req.user.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Booking not found' });
+    }
+    res.json({ booking: result.rows[0] });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

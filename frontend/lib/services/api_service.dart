@@ -188,4 +188,133 @@ class ApiService {
     }
     throw Exception(data['error'] ?? 'Failed to fetch contacts');
   }
+
+  static Future<List<Map<String, dynamic>>> fetchParlours({
+    double? lat,
+    double? lng,
+    double radiusKm = 20,
+    bool showAll = false,
+    String category = 'All',
+    String search = '',
+  }) async {
+    final baseUrl = await getBaseUrl();
+    final uri = Uri.parse('$baseUrl/api/parlours').replace(queryParameters: {
+      if (lat != null) 'lat': lat.toString(),
+      if (lng != null) 'lng': lng.toString(),
+      'radius': radiusKm.toString(),
+      if (showAll) 'all': 'true',
+      if (category != 'All') 'category': category,
+      if (search.isNotEmpty) 'search': search,
+    });
+
+    final res = await http.get(uri);
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return List<Map<String, dynamic>>.from(data['parlours'] ?? []);
+    }
+    throw Exception(data['error'] ?? 'Failed to load parlours');
+  }
+
+  static Future<Map<String, dynamic>> createBooking({
+    required int parlourId,
+    required String servicesSummary,
+    required String dateLabel,
+    required String timeSlot,
+    required int totalAmount,
+  }) async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/bookings'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'parlour_id': parlourId,
+        'services_summary': servicesSummary,
+        'date_label': dateLabel,
+        'time_slot': timeSlot,
+        'total_amount': totalAmount,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data['booking'] as Map<String, dynamic>;
+    }
+    throw Exception(data['error'] ?? 'Booking failed');
+  }
+
+  static Future<List<Map<String, dynamic>>> fetchBookings() async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.get(
+      Uri.parse('$baseUrl/api/bookings'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return List<Map<String, dynamic>>.from(data['bookings'] ?? []);
+    }
+    throw Exception(data['error'] ?? 'Failed to load bookings');
+  }
+
+  static Future<void> cancelBooking(int bookingId) async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.patch(
+      Uri.parse('$baseUrl/api/bookings/$bookingId/cancel'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      throw Exception(data['error'] ?? 'Failed to cancel booking');
+    }
+  }
+
+  static Future<Map<String, dynamic>> registerParlour({
+    required String name,
+    required String tagline,
+    required String address,
+    required String city,
+    required String phone,
+    required String category,
+    required double latitude,
+    required double longitude,
+    required List<Map<String, dynamic>> services,
+  }) async {
+    final baseUrl = await getBaseUrl();
+    final token = await getToken();
+    if (token == null) throw Exception('Not authenticated');
+
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/parlours'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'name': name,
+        'tagline': tagline,
+        'address': address,
+        'city': city,
+        'phone': phone,
+        'category': category,
+        'latitude': latitude,
+        'longitude': longitude,
+        'services': services,
+      }),
+    );
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data['parlour'] as Map<String, dynamic>;
+    }
+    throw Exception(data['error'] ?? 'Failed to register parlour');
+  }
 }

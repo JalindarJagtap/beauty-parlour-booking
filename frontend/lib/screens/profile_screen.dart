@@ -4,6 +4,7 @@ import '../services/call_sync_bridge.dart';
 import '../theme/app_theme.dart';
 import 'call_log_screen.dart';
 import 'login_screen.dart';
+import 'register_parlour_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final String userName;
@@ -161,28 +162,28 @@ class ProfileScreen extends StatelessWidget {
             ],
             Card(
               child: ListTile(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RegisterParlourScreen()),
+                  );
+                },
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: AppTheme.cardPink,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.favorite_border, color: AppTheme.primaryRose),
+                  child: const Icon(Icons.add_business_outlined, color: AppTheme.primaryRose),
                 ),
                 title: const Text(
-                  'Saved Parlours',
+                  'Register Your Parlour',
                   style: TextStyle(fontWeight: FontWeight.w700, color: AppTheme.deepPlum),
                 ),
                 subtitle: const Text(
-                  'Your favourite salons & stylists',
+                  'Add your beauty parlour with live GPS location',
                   style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted),
                 ),
-                trailing: const Icon(Icons.chevron_right, color: AppTheme.textMuted),
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Saved parlours coming soon!')),
-                  );
-                },
+                trailing: const Icon(Icons.chevron_right, color: AppTheme.primaryRose),
               ),
             ),
             const SizedBox(height: 24),

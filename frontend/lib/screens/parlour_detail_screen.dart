@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 import '../models/parlour_models.dart';
+import '../services/api_service.dart';
 import '../services/call_sync_bridge.dart';
 import '../theme/app_theme.dart';
 
 class ParlourDetailScreen extends StatefulWidget {
   final BeautyParlour parlour;
-  final void Function(BookingRecord booking) onConfirmBooking;
+  final VoidCallback onBookingCreated;
 
   const ParlourDetailScreen({
     super.key,
     required this.parlour,
-    required this.onConfirmBooking,
+    required this.onBookingCreated,
   });
 
   @override
@@ -21,6 +22,7 @@ class _ParlourDetailScreenState extends State<ParlourDetailScreen> {
   final Set<String> _selectedServiceIds = {};
   String _selectedDate = 'Today';
   String? _selectedSlot;
+  bool _submitting = false;
 
   final List<String> _dates = ['Today', 'Tomorrow', 'Sat, 05 Dec', 'Sun, 06 Dec'];
 
@@ -37,7 +39,7 @@ class _ParlourDetailScreenState extends State<ParlourDetailScreen> {
         .join(', ');
   }
 
-  void _bookAppointment() {
+  Future<void> _bookAppointment() async {
     if (_selectedServiceIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select at least 1 service.')),
@@ -51,17 +53,27 @@ class _ParlourDetailScreenState extends State<ParlourDetailScreen> {
       return;
     }
 
-    final booking = BookingRecord(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      parlourName: widget.parlour.name,
-      parlourPhone: widget.parlour.phone,
-      servicesSummary: _selectedServicesSummary,
-      dateLabel: _selectedDate,
-      timeSlot: _selectedSlot!,
-      totalAmount: _totalAmount,
-      status: 'Upcoming',
-    );
-    widget.onConfirmBooking(booking);
+    setState(() => _submitting = true);
+    try {
+      await ApiService.createBooking(
+        parlourId: widget.parlour.id,
+        servicesSummary: _selectedServicesSummary,
+        dateLabel: _selectedDate,
+        timeSlot: _selectedSlot!,
+        totalAmount: _totalAmount,
+      );
+      widget.onBookingCreated();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+      if (mounted) setState(() => _submitting = false);
+      return;
+    }
+    if (mounted) setState(() => _submitting = false);
+    if (!mounted) return;
 
     final appointmentMsg =
         'Hello ${widget.parlour.name}, I have booked an appointment via Glamora for '
@@ -437,16 +449,22 @@ class _ParlourDetailScreenState extends State<ParlourDetailScreen> {
             const SizedBox(width: 20),
             Expanded(
               child: FilledButton(
-                onPressed: _bookAppointment,
+                onPressed: _submitting ? null : _bookAppointment,
                 style: FilledButton.styleFrom(
                   backgroundColor: AppTheme.primaryRose,
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 ),
-                child: const Text(
-                  'Book Appointment',
-                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
-                ),
+                child: _submitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Book Appointment',
+                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+                      ),
               ),
             ),
           ],
