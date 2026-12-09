@@ -51,4 +51,11 @@ class CallSyncBridge {
   static Future<void> sendSms(String phone, String message) async {
     await _channel.invokeMethod('sendSms', {'phone': phone, 'message': message});
   }
+
+  /// Gets the device's current GPS coordinates and area label.
+  static Future<Map<String, dynamic>?> getCurrentLocation() async {
+    final result = await _channel.invokeMethod<Map<dynamic, dynamic>>('getCurrentLocation');
+    if (result == null) return null;
+    return Map<String, dynamic>.from(result);
+  }
 }

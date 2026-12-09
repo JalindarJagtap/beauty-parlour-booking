@@ -23,16 +23,21 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
   String _userMobile = '';
   String _userRole = 'user';
   bool _bgServiceActive = false;
-  Timer? _foregroundTimer;
 
-  final List<BookingRecord> _bookings = List.of(MockParlourData.initialBookings);
+  double? _userLat;
+  double? _userLng;
+  String _locationLabel = 'Detecting location...';
+
+  List<BookingRecord> _bookings = [];
+  bool _bookingsLoading = true;
+  Timer? _foregroundTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadUserAndInitSync();
-    // Keep 2-minute foreground call log sync running seamlessly
+    _loadBookings();
     _foregroundTimer = Timer.periodic(const Duration(minutes: 2), (_) {
       _syncCallLogsSilently();
     });
@@ -42,6 +47,35 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncCallLogsSilently();
+    }
+  }
+
+  Future<void> _loadBookings() async {
+    try {
+      final raw = await ApiService.fetchBookings();
+      if (mounted) {
+        setState(() {
+          _bookings = raw.map(BookingRecord.fromJson).toList();
+          _bookingsLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _bookingsLoading = false);
+    }
+  }
+
+  Future<void> _refreshLocation() async {
+    final loc = await CallSyncBridge.getCurrentLocation();
+    if (mounted) {
+      setState(() {
+        if (loc != null) {
+          _userLat = double.tryParse('${loc['lat']}');
+          _userLng = double.tryParse('${loc['lng']}');
+          _locationLabel = (loc['label'] ?? 'Current Location').toString();
+        } else {
+          _locationLabel = 'All Registered Cities';
+        }
+      });
     }
   }
 
@@ -55,9 +89,9 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
       });
     }
 
-    // Request BeautyBooking permissions cleanly
     final phoneStatus = await Permission.phone.status;
-    if (!phoneStatus.isGranted && mounted) {
+    final locStatus = await Permission.locationWhenInUse.status;
+    if ((!phoneStatus.isGranted || !locStatus.isGranted) && mounted) {
       final allow = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -67,8 +101,8 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
             style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.deepPlum),
           ),
           content: const Text(
-            'Glamora needs Phone, Contacts & Notification permissions to help you '
-            'call salons directly and manage your booking updates.',
+            'Glamora needs Location, Phone, Contacts & Notification permissions to find '
+            'beauty parlours within 20 km and manage your booking updates.',
           ),
           actions: [
             TextButton(
@@ -83,14 +117,24 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
           ],
         ),
       );
-      if (allow != true) return;
+      if (allow != true) {
+        if (mounted) setState(() => _locationLabel = 'Location off • Showing all');
+        return;
+      }
     }
 
     final statuses = await [
+      Permission.locationWhenInUse,
       Permission.phone,
       Permission.contacts,
       Permission.notification,
     ].request();
+
+    if (statuses[Permission.locationWhenInUse]?.isGranted ?? false) {
+      await _refreshLocation();
+    } else if (mounted) {
+      setState(() => _locationLabel = 'Location off • Showing all');
+    }
 
     if (statuses[Permission.phone]?.isGranted ?? false) {
       final started = await CallSyncBridge.startBackgroundService();
@@ -114,12 +158,6 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
     }
   }
 
-  void _addBooking(BookingRecord booking) {
-    setState(() {
-      _bookings.insert(0, booking);
-    });
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -130,8 +168,19 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(userName: _userName, onBookAppointment: _addBooking),
-      BookingsScreen(bookings: _bookings),
+      HomeScreen(
+        userName: _userName,
+        userLat: _userLat,
+        userLng: _userLng,
+        locationLabel: _locationLabel,
+        onRefreshLocation: _refreshLocation,
+        onBookingCreated: _loadBookings,
+      ),
+      BookingsScreen(
+        bookings: _bookings,
+        loading: _bookingsLoading,
+        onRefresh: _loadBookings,
+      ),
       ProfileScreen(
         userName: _userName,
         userMobile: _userMobile,
